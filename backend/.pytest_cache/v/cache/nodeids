@@ -1,0 +1,17 @@
+[
+  "tests/test_cramspace_api.py::TestAdminEndpoints::test_refresh_content",
+  "tests/test_cramspace_api.py::TestAuthLogin::test_login_invalid_credentials",
+  "tests/test_cramspace_api.py::TestAuthLogin::test_login_success",
+  "tests/test_cramspace_api.py::TestAuthProfile::test_get_profile_with_token",
+  "tests/test_cramspace_api.py::TestAuthProfile::test_get_profile_without_token",
+  "tests/test_cramspace_api.py::TestAuthRegistration::test_register_duplicate_email",
+  "tests/test_cramspace_api.py::TestAuthRegistration::test_register_new_user",
+  "tests/test_cramspace_api.py::TestChapterUnlock::test_unlock_chapter_insufficient_coins",
+  "tests/test_cramspace_api.py::TestHealthCheck::test_health_endpoint",
+  "tests/test_cramspace_api.py::TestHealthCheck::test_root_endpoint",
+  "tests/test_cramspace_api.py::TestImageQuestions::test_image_questions_exist",
+  "tests/test_cramspace_api.py::TestLeaderboard::test_get_leaderboard",
+  "tests/test_cramspace_api.py::TestQuizChapters::test_get_chapters",
+  "tests/test_cramspace_api.py::TestQuizQuestions::test_get_questions",
+  "tests/test_cramspace_api.py::TestQuizSubjects::test_get_subjects"
+]

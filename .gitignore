@@ -1,0 +1,12 @@
+node_modules/
+venv/
+.env
+# Staging environment secrets at the repository root or in project subdirectories.
+# The example file is sanitized and intentionally remains trackable.
+.env.staging
+.env.staging.*
+!.env.staging.example
+dist/
+backend/uploads/question_images/
+__pycache__/
+.DS_Store
