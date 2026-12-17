@@ -10,3 +10,5 @@ dist/
 backend/uploads/question_images/
 __pycache__/
 .DS_Store
+/atlas-credentials.env
+/backend/.env.backup-before-otp-20261215-160459
