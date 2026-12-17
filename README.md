@@ -123,7 +123,7 @@ The application requires:
 - Node.js and npm
 - Python 3
 - MongoDB
-- A configured SMTP account for registration OTP emails
+- A configured email delivery provider for registration OTP emails
 - The project source code
 
 ### Environment Configuration
@@ -138,6 +138,7 @@ DEVELOPER_USER_IDS=
 
 REGISTRATION_OTP_HMAC_SECRET=
 
+EMAIL_PROVIDER=smtp
 SMTP_HOST=
 SMTP_PORT=
 SMTP_FROM_EMAIL=
@@ -174,9 +175,20 @@ The frontend is configured to communicate with the backend API. Verify the API b
 
 ### Email OTP
 
-Registration OTP delivery requires SMTP configuration and a dedicated `REGISTRATION_OTP_HMAC_SECRET`.
+Registration OTP delivery requires an email provider and a dedicated `REGISTRATION_OTP_HMAC_SECRET`.
 
-The SMTP sender, host, port, security mode, and credentials are configured through environment variables. Keep these values private and use a separate branded sender for production email delivery.
+Staging continues to use its existing SMTP configuration. The provider defaults to `smtp`; set `EMAIL_PROVIDER=brevo` only in production to use Brevo's HTTPS transactional email API. For Render, add these backend environment variables:
+
+```dotenv
+EMAIL_PROVIDER=brevo
+BREVO_API_KEY=<Brevo API key>
+BREVO_FROM_EMAIL=<verified sender address>
+BREVO_FROM_NAME=Cramspace
+```
+
+`BREVO_API_URL` is optional and defaults to `https://api.brevo.com/v3/smtp/email`; use it only when configuring a trusted Brevo-compatible endpoint. Do not set or change the staging SMTP variables to enable production delivery.
+
+In Brevo, create an account, create a sender using the Gmail address you control, and complete the sender verification message sent to that mailbox. Enable transactional email sending in the account and create an API key. Brevo may rewrite a free Gmail sender to a Brevo-managed address to meet mailbox-provider requirements, so the visible From address may differ from the Gmail address. Keep API credentials only in the backend environment/secret store; never commit them or put them in frontend configuration. Brevo's account review, sending limits, and Gmail sender policies apply.
 
 ## Screenshots/Demo
 

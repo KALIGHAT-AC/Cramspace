@@ -4,7 +4,7 @@ import os
 import unittest
 from unittest.mock import MagicMock, patch
 
-from services.email_service import EmailDeliveryError, SMTPEmailService
+from services.email_service import BrevoEmailService, EmailDeliveryError, SMTPEmailService, get_email_service
 
 
 class SMTPConfigurationTests(unittest.TestCase):
@@ -74,6 +74,59 @@ class SMTPConfigurationTests(unittest.TestCase):
                 asyncio.run(SMTPEmailService().send_registration_otp("user@example.invalid", "User", "123456"))
         self.assertNotIn("smtp.test.invalid", str(error.exception))
         self.assertNotIn("secret-password", str(error.exception))
+
+
+class BrevoEmailServiceTests(unittest.TestCase):
+    def configured(self):
+        return patch.dict(os.environ, {
+            "BREVO_API_KEY": "private-api-key", "BREVO_FROM_EMAIL": "sender@gmail.com",
+            "BREVO_FROM_NAME": "Cramspace", "BREVO_API_URL": BrevoEmailService.DEFAULT_API_URL,
+        }, clear=True)
+
+    def test_sends_transactional_email_over_https(self):
+        response = MagicMock()
+        response.status = 201
+        response.__enter__.return_value = response
+        with self.configured(), patch("services.email_service.urlopen", return_value=response) as send:
+            asyncio.run(BrevoEmailService().send_registration_otp("learner@example.com", "Learner", "123456"))
+        request = send.call_args.args[0]
+        import json
+        body = json.loads(request.data)
+        self.assertEqual(request.full_url, BrevoEmailService.DEFAULT_API_URL)
+        self.assertEqual(request.get_header("Api-key"), "private-api-key")
+        self.assertEqual(body["sender"]["email"], "sender@gmail.com")
+        self.assertEqual(body["to"][0]["email"], "learner@example.com")
+        self.assertIn("123456", body["textContent"])
+        self.assertEqual(send.call_args.kwargs["timeout"], BrevoEmailService.TIMEOUT_SECONDS)
+
+    def test_connection_and_timeout_failures_are_sanitized(self):
+        for failure in (OSError("private-api-key learner@example.com 123456"), TimeoutError("secret")):
+            with self.subTest(failure=type(failure).__name__), self.configured(), \
+                 patch("services.email_service.urlopen", side_effect=failure), \
+                 self.assertLogs("services.email_service", level="ERROR") as logs:
+                with self.assertRaises(EmailDeliveryError) as caught:
+                    asyncio.run(BrevoEmailService().send_registration_otp("learner@example.com", "Learner", "123456"))
+            for secret in ("private-api-key", "learner@example.com", "123456", "secret"):
+                self.assertNotIn(secret, str(caught.exception))
+                self.assertNotIn(secret, " ".join(logs.output))
+
+    def test_http_errors_are_sanitized(self):
+        from urllib.error import HTTPError
+        failure = HTTPError("https://api.invalid", 401, "private-api-key", {}, None)
+        with self.configured(), patch("services.email_service.urlopen", side_effect=failure):
+            with self.assertRaises(EmailDeliveryError) as caught:
+                asyncio.run(BrevoEmailService().send_registration_otp("learner@example.com", "Learner", "123456"))
+        self.assertIn("HTTP 401", str(caught.exception))
+        self.assertNotIn("private-api-key", str(caught.exception))
+
+    def test_configuration_and_provider_selection(self):
+        with patch.dict(os.environ, {"EMAIL_PROVIDER": "brevo"}, clear=True):
+            self.assertIsInstance(asyncio.run(get_email_service()), BrevoEmailService)
+        with patch.dict(os.environ, {"EMAIL_PROVIDER": "smtp"}, clear=True):
+            self.assertIsInstance(asyncio.run(get_email_service()), SMTPEmailService)
+        with patch.dict(os.environ, {"BREVO_API_KEY": "", "BREVO_FROM_EMAIL": "sender@gmail.com"}, clear=True):
+            with self.assertRaises(EmailDeliveryError):
+                BrevoEmailService().ensure_configured()
 
 
 if __name__ == "__main__":

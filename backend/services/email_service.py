@@ -1,4 +1,4 @@
-"""Minimal configurable SMTP delivery for authentication messages."""
+"""Configurable delivery for authentication messages."""
 from __future__ import annotations
 
 import asyncio
@@ -6,6 +6,9 @@ import os
 import smtplib
 import ssl
 import logging
+import json
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 from email.message import EmailMessage
 from email.utils import formataddr
 
@@ -113,5 +116,67 @@ class SMTPEmailService:
             raise EmailDeliveryError(f"SMTP delivery failed ({error_type}).") from None
 
 
-async def get_email_service() -> SMTPEmailService:
-    return SMTPEmailService()
+class BrevoEmailService:
+    """Brevo transactional email delivery over HTTPS (no extra dependency)."""
+    DEFAULT_API_URL = "https://api.brevo.com/v3/smtp/email"
+    TIMEOUT_SECONDS = 15
+
+    def _configuration(self) -> dict:
+        api_key = os.environ.get("BREVO_API_KEY", "").strip()
+        sender = os.environ.get("BREVO_FROM_EMAIL", "").strip()
+        sender_name = os.environ.get("BREVO_FROM_NAME", "Cramspace").strip() or "Cramspace"
+        api_url = os.environ.get("BREVO_API_URL", self.DEFAULT_API_URL).strip()
+        if not api_key or not sender or not api_url.startswith("https://") or any(c in sender_name for c in "\r\n"):
+            raise EmailDeliveryError("Email delivery is not configured.")
+        return {"api_key": api_key, "sender": sender, "sender_name": sender_name, "api_url": api_url}
+
+    def ensure_configured(self) -> None:
+        self._configuration()
+
+    @staticmethod
+    def _send(configuration: dict, recipient: str, username: str, otp: str, expires_minutes: int) -> None:
+        content = (
+            f"Hello {username},\n\n"
+            "Thank you for joining Cramspace!\n\n"
+            f"Your email verification code is: {otp}\n\n"
+            f"This code will expire in {expires_minutes} minutes.\n\n"
+            "If you did not attempt to create a Cramspace account, you can safely ignore this email.\n"
+        )
+        payload = {
+            "sender": {"name": configuration["sender_name"], "email": configuration["sender"]},
+            "to": [{"email": recipient}],
+            "subject": "Verify Your Cramspace Account",
+            "textContent": content,
+        }
+        request = Request(
+            configuration["api_url"], data=json.dumps(payload).encode("utf-8"),
+            headers={"api-key": configuration["api_key"], "accept": "application/json", "content-type": "application/json"},
+            method="POST",
+        )
+        with urlopen(request, timeout=BrevoEmailService.TIMEOUT_SECONDS) as response:
+            if not 200 <= response.status < 300:
+                raise RuntimeError("Unexpected email provider response")
+
+    async def send_registration_otp(self, recipient: str, username: str, otp: str, expires_minutes: int = 5) -> None:
+        configuration = self._configuration()
+        try:
+            await asyncio.to_thread(self._send, configuration, recipient, username, otp, expires_minutes)
+        except Exception as error:
+            error_type = type(error).__name__
+            # Never log provider bodies, request data, credentials, or addresses.
+            logger.error("Brevo verification delivery failed (%s)", error_type)
+            if isinstance(error, HTTPError):
+                error.close()
+                raise EmailDeliveryError(f"Email provider rejected the message (HTTP {error.code}).") from None
+            if isinstance(error, (TimeoutError, URLError, OSError)):
+                raise EmailDeliveryError(f"Email provider connection or delivery failed ({error_type}).") from None
+            raise EmailDeliveryError(f"Email provider delivery failed ({error_type}).") from None
+
+
+async def get_email_service():
+    provider = os.environ.get("EMAIL_PROVIDER", "smtp").strip().lower()
+    if provider == "smtp":
+        return SMTPEmailService()
+    if provider == "brevo":
+        return BrevoEmailService()
+    raise EmailDeliveryError("Email delivery provider is not configured.")
