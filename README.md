@@ -194,30 +194,21 @@ In Brevo, create an account, create a sender using the Gmail address you control
 
 ### Main Application
 
-_Add a screenshot of the main CramSpace interface here._
-
-```markdown
 ![CramSpace Dashboard](screenshots/dashboard.png)
-```
+
 
 ### Quiz Interface
 
-_Add a screenshot of the quiz interface here._
-
-```markdown
 ![CramSpace Quiz](screenshots/quiz1.png)
-```
-```markdown
+
+
 ![CramSpace Quiz](screenshots/quiz2.png)
-```
 
 ### Leaderboard
 
-_Add a screenshot of the leaderboard and rewards interface here._
 
-```markdown
 ![CramSpace Leaderboard](screenshots/leaderboard.png)
-```
+
 
 ## Leaderboards & Rewards
 
